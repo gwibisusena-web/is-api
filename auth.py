@@ -19,7 +19,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from models import User, db
 
 # Endpoint yang boleh diakses tanpa token.
-PUBLIC_ENDPOINTS = frozenset({"auth_login", "static"})
+PUBLIC_ENDPOINTS = frozenset({"auth_login", "static", "index"})
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 

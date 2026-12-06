@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ISP API Tester</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-shape bg-a"></div>
+  <div class="bg-shape bg-b"></div>
+
+  <!-- LOGIN VIEW -->
+  <main id="loginView" class="login-wrap">
+    <section class="card login-card">
+      <div class="brand-mark">ISP</div>
+      <p class="eyebrow">API Testing Console</p>
+      <h1>Masuk ke Dashboard</h1>
+      <p class="muted">Gunakan akun admin/viewer untuk menguji endpoint API lewat antarmuka web.</p>
+      <form id="loginForm" class="stack">
+        <label>
+          <span>Email</span>
+          <input type="email" id="loginEmail" placeholder="admin@isp.local" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" id="loginPassword" placeholder="Password" required />
+        </label>
+        <button type="submit" class="btn primary" id="loginBtn">Login</button>
+      </form>
+      <div id="loginError" class="alert error hidden"></div>
+      <p class="hint">Token JWT akan disimpan di browser dan dipakai sebagai <code>Authorization: Bearer ...</code>.</p>
+    </section>
+  </main>
+
+  <!-- APP VIEW -->
+  <div id="appView" class="app hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark small">ISP</div>
+        <div>
+          <div class="brand-title">ISP API</div>
+          <div class="brand-sub">Testing Console</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-page="dashboard">Dashboard</button>
+        <button class="nav-item" data-page="resources">CRUD Resource</button>
+        <button class="nav-item" data-page="customerTools">Tools Pelanggan</button>
+        <button class="nav-item" data-page="subscriptionTools">Tools Subscription</button>
+        <button class="nav-item" data-page="invoiceTools">Tools Invoice</button>
+        <button class="nav-item" data-page="technicianTools">Tools Teknisi</button>
+        <button class="nav-item admin-only" data-page="registerUser">Register User</button>
+        <button class="nav-item admin-only" data-page="apiLogs">API Logs</button>
+        <button class="nav-item" data-page="apiConsole">API Console</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="user-pill">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div class="user-meta">
+            <div id="userEmail" class="user-email">-</div>
+            <div id="userRole" class="user-role">-</div>
+          </div>
+        </div>
+        <button class="btn ghost full" id="logoutBtn">Logout</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="pageEyebrow">Overview</p>
+          <h2 id="pageTitle">Dashboard</h2>
+        </div>
+        <div class="topbar-right">
+          <span class="badge" id="roleBadge">-</span>
+          <span class="muted small" id="tokenHint"></span>
+        </div>
+      </header>
+
+      <section class="content">
+        <div id="globalAlert" class="alert hidden"></div>
+
+        <!-- DASHBOARD -->
+        <div class="page" id="page-dashboard">
+          <div class="grid two">
+            <div class="card">
+              <h3>Sesi Aktif</h3>
+              <p class="muted">Data diambil dari <code>GET /auth/me</code>.</p>
+              <div class="kv" id="meInfo"></div>
+              <div class="row">
+                <button class="btn" id="refreshMeBtn">Refresh profil</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Cara pakai</h3>
+              <ul class="bullets">
+                <li>Pilih menu di kiri untuk menguji resource/endpoint.</li>
+                <li><b>CRUD Resource</b> untuk GET/POST/PUT/PATCH/DELETE tabel utama.</li>
+                <li><b>API Console</b> untuk uji endpoint bebas seperti Postman.</li>
+                <li>Role <b>viewer</b> hanya bisa request GET. Aksi tulis butuh <b>admin</b>.</li>
+                <li>Semua request API tetap bisa diuji lewat Postman.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Endpoint cepat</h3>
+            <div class="chip-row" id="quickEndpoints"></div>
+          </div>
+        </div>
+
+        <!-- RESOURCES CRUD -->
+        <div class="page hidden" id="page-resources">
+          <div class="card">
+            <div class="row between wrap">
+              <div>
+                <h3>CRUD Resource</h3>
+                <p class="muted">Uji endpoint CRUD generik: <code>GET/POST/PUT/PATCH/DELETE /{resource}</code>.</p>
+              </div>
+              <div class="row wrap">
+                <label class="inline">
+                  <span>Resource</span>
+                  <select id="resourceSelect"></select>
+                </label>
+                <button class="btn" id="loadResourceBtn">Muat data</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid two">
+            <div class="card">
+              <div class="row between">
+                <h3 id="resourceListTitle">Data</h3>
+                <span class="muted small" id="resourceCount"></span>
+              </div>
+              <div class="table-wrap">
+                <table class="table" id="resourceTable">
+                  <thead id="resourceHead"></thead>
+                  <tbody id="resourceBody">
+                    <tr><td class="muted">Pilih resource lalu klik "Muat data".</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 id="formTitle">Buat / Edit</h3>
+              <p class="muted small" id="formHint">Pilih resource untuk melihat field.</p>
+              <form id="resourceForm" class="stack"></form>
+              <div class="row wrap">
+                <button class="btn primary" id="createBtn" type="button">Create (POST)</button>
+                <button class="btn" id="putBtn" type="button">Replace (PUT)</button>
+                <button class="btn" id="patchBtn" type="button">Patch (PATCH)</button>
+                <button class="btn danger" id="deleteBtn" type="button">Delete</button>
+                <button class="btn ghost" id="resetFormBtn" type="button">Reset form</button>
+              </div>
+              <p class="muted small">Untuk PUT/PATCH/DELETE, isi <b>ID</b>. PATCH hanya mengirim field yang diisi.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- CUSTOMER TOOLS -->
+        <div class="page hidden" id="page-customerTools">
+          <div class="card">
+            <h3>Tools Pelanggan</h3>
+            <p class="muted">Uji endpoint relasi customer.</p>
+            <div class="row wrap">
+              <label class="inline"><span>Customer ID</span><input type="number" id="custToolId" min="1" placeholder="1" /></label>
+              <button class="btn" id="custAddressesBtn">GET /customers/:id/addresses</button>
+              <button class="btn" id="custSubsBtn">GET /customers/:id/subscriptions</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between"><h3>Hasil</h3><span class="muted small" id="custToolMeta"></span></div>
+            <pre class="output" id="custToolOut">Belum ada request.</pre>
+          </div>
+        </div>
+
+        <!-- SUBSCRIPTION TOOLS -->
+        <div class="page hidden" id="page-subscriptionTools">
+          <div class="card">
+            <h3>Tools Subscription</h3>
+            <p class="muted">Uji detail subscription dan ringkasan pemakaian.</p>
+            <div class="row wrap">
+              <label class="inline"><span>Subscription ID</span><input type="number" id="subToolId" min="1" placeholder="1" /></label>
+              <button class="btn" id="subDetailBtn">GET /subscriptions/:id/detail</button>
+            </div>
+            <hr class="sep" />
+            <div class="row wrap">
+              <label class="inline"><span>Start (YYYY-MM-DD)</span><input type="date" id="usageStart" /></label>
+              <label class="inline"><span>End (YYYY-MM-DD)</span><input type="date" id="usageEnd" /></label>
+              <button class="btn" id="usageSummaryBtn">GET /subscriptions/:id/usage-summary</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between"><h3>Hasil</h3><span class="muted small" id="subToolMeta"></span></div>
+            <pre class="output" id="subToolOut">Belum ada request.</pre>
+          </div>
+        </div>
+
+        <!-- INVOICE TOOLS -->
+        <div class="page hidden" id="page-invoiceTools">
+          <div class="grid two">
+            <div class="card">
+              <h3>Payments Invoice</h3>
+              <p class="muted">Lihat daftar pembayaran untuk satu invoice.</p>
+              <div class="row wrap">
+                <label class="inline"><span>Invoice ID</span><input type="number" id="invToolId" min="1" placeholder="1" /></label>
+                <button class="btn" id="invPaymentsBtn">GET /invoices/:id/payments</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Bayar Invoice</h3>
+              <p class="muted">Uji <code>POST /invoices/:id/pay</code> (admin).</p>
+              <form id="payForm" class="stack">
+                <label><span>Invoice ID</span><input type="number" id="payInvoiceId" min="1" required /></label>
+                <label><span>Amount</span><input type="number" id="payAmount" step="0.01" required /></label>
+                <label><span>Method</span><input type="text" id="payMethod" placeholder="transfer/cash/qris" required /></label>
+                <label><span>Reference No (opsional)</span><input type="text" id="payRef" placeholder="REF-001" /></label>
+                <button type="submit" class="btn primary">Kirim pembayaran</button>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between"><h3>Hasil</h3><span class="muted small" id="invToolMeta"></span></div>
+            <pre class="output" id="invToolOut">Belum ada request.</pre>
+          </div>
+        </div>
+
+        <!-- TECHNICIAN TOOLS -->
+        <div class="page hidden" id="page-technicianTools">
+          <div class="card">
+            <h3>Tools Teknisi</h3>
+            <p class="muted">Lihat tiket yang ditugaskan ke teknisi.</p>
+            <div class="row wrap">
+              <label class="inline"><span>Technician ID</span><input type="number" id="techToolId" min="1" placeholder="1" /></label>
+              <button class="btn" id="techTicketsBtn">GET /technicians/:id/tickets</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between"><h3>Hasil</h3><span class="muted small" id="techToolMeta"></span></div>
+            <pre class="output" id="techToolOut">Belum ada request.</pre>
+          </div>
+        </div>
+
+        <!-- REGISTER USER -->
+        <div class="page hidden" id="page-registerUser">
+          <div class="grid two">
+            <div class="card">
+              <h3>Register User (Admin)</h3>
+              <p class="muted">Membuat akun baru via <code>POST /auth/register</code>. Endpoint ini hanya bisa dipakai oleh admin.</p>
+              <form id="registerForm" class="stack">
+                <label><span>Email</span><input type="email" id="regEmail" required placeholder="user@isp.local" /></label>
+                <label><span>Password</span><input type="password" id="regPassword" required minlength="8" placeholder="min. 8 karakter" /></label>
+                <label>
+                  <span>Role</span>
+                  <select id="regRole">
+                    <option value="viewer">viewer</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn primary">Buat user</button>
+              </form>
+              <p class="hint">Catatan: ini bukan self-register publik. Sesuai API saat ini, pembuatan user butuh login admin.</p>
+            </div>
+            <div class="card">
+              <h3>Hasil</h3>
+              <pre class="output" id="registerOut">Belum ada request.</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- API LOGS -->
+        <div class="page hidden" id="page-apiLogs">
+          <div class="card">
+            <h3>API Logs (Admin)</h3>
+            <p class="muted">Uji <code>GET /api-logs</code> dengan filter.</p>
+            <div class="row wrap">
+              <label class="inline"><span>Status</span><input type="number" id="logStatus" placeholder="200/401/500" /></label>
+              <label class="inline"><span>User ID</span><input type="number" id="logUserId" placeholder="1" /></label>
+              <label class="inline"><span>Start</span><input type="datetime-local" id="logStart" /></label>
+              <label class="inline"><span>End</span><input type="datetime-local" id="logEnd" /></label>
+              <label class="inline"><span>Limit</span><input type="number" id="logLimit" value="50" min="1" max="1000" /></label>
+              <button class="btn" id="loadLogsBtn">Muat log</button>
+            </div>
+          </div>
+          <div class="grid two">
+            <div class="card">
+              <div class="row between"><h3>Daftar Log</h3><span class="muted small" id="logsCount"></span></div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr><th>ID</th><th>Waktu</th><th>Method</th><th>Path</th><th>Status</th><th>User</th><th></th></tr>
+                  </thead>
+                  <tbody id="logsBody"><tr><td class="muted" colspan="7">Belum dimuat.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Detail Log</h3>
+              <pre class="output" id="logDetailOut">Pilih log untuk melihat detail.</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- API CONSOLE -->
+        <div class="page hidden" id="page-apiConsole">
+          <div class="card">
+            <h3>API Console</h3>
+            <p class="muted">Kirim request bebas seperti Postman. Token login saat ini otomatis dipakai (kecuali dimatikan).</p>
+            <div class="row wrap">
+              <label class="inline">
+                <span>Method</span>
+                <select id="consoleMethod">
+                  <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+                </select>
+              </label>
+              <label class="inline grow">
+                <span>Path</span>
+                <input type="text" id="consolePath" placeholder="/customers" value="/customers" />
+              </label>
+              <label class="inline check">
+                <input type="checkbox" id="consoleAuth" checked />
+                <span>Pakai token</span>
+              </label>
+              <button class="btn primary" id="consoleSendBtn">Kirim</button>
+            </div>
+            <label class="stack">
+              <span>JSON Body (untuk POST/PUT/PATCH)</span>
+              <textarea id="consoleBody" rows="8" placeholder='{"full_name":"Budi","email":"budi@mail.com"}'></textarea>
+            </label>
+          </div>
+          <div class="card">
+            <div class="row between"><h3>Response</h3><span class="muted small" id="consoleMeta"></span></div>
+            <pre class="output" id="consoleOut">Belum ada request.</pre>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
