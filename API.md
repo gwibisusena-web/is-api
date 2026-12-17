@@ -44,3 +44,30 @@ python manage.py cleanup-logs --days 30
 Menghapus log yang `created_at`-nya lebih lama dari 30 hari. Karena request body
 bisa memuat data pelanggan, jalankan perintah ini secara berkala dan batasi akses
 tabel/endpoint ke admin.
+
+## Rate Limiting
+
+Semua endpoint API dibatasi per IP. Batas default `200 per minute`; endpoint
+`POST /auth/login` dibatasi lebih ketat `10 per minute` untuk mencegah brute-force.
+Halaman UI (`/`) dan `/static/` dikecualikan. Saat batas terlampaui, responsnya:
+
+```json
+{ "error": "Terlalu banyak permintaan, coba lagi nanti" }
+```
+
+dengan status `429` (tetap tercatat di `api_log`). Saat limit terlampaui, respons
+memuat header `Retry-After` (detik sampai limit direset). Header `X-RateLimit-*`
+diaktifkan lewat `RATELIMIT_HEADERS_ENABLED=1` (default).
+
+Konfigurasi `.env`:
+
+| Variabel | Default | Keterangan |
+|---|---|---|
+| `RATELIMIT_ENABLED` | `1` | `0` untuk mematikan pembatasan (mis. saat test) |
+| `RATELIMIT_STORAGE_URI` | `memory://` | Pakai `redis://host:6379/0` untuk multi-worker |
+| `RATELIMIT_DEFAULT` | `200 per minute` | Batas umum per IP |
+| `RATELIMIT_LOGIN` | `10 per minute` | Batas khusus `POST /auth/login` |
+| `RATELIMIT_HEADERS_ENABLED` | `1` | Kirim header `X-RateLimit-*` / `Retry-After` |
+
+Catatan: dengan `memory://`, counter hilang saat proses restart dan tidak dibagi
+antar worker. Untuk produksi dengan beberapa worker, gunakan Redis.

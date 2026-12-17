@@ -15,6 +15,7 @@ from auth import (
     verify_password,
 )
 from config import Config
+from extensions import limiter
 from models import (
     Address,
     ApiLog,
@@ -34,6 +35,7 @@ from models import (
 app = Flask(__name__)
 app.config.from_object(Config)
 db.init_app(app)
+limiter.init_app(app)
 
 if not app.config.get("JWT_SECRET_KEY"):
     raise RuntimeError(
@@ -76,6 +78,12 @@ def unauthorized(_):
 @app.errorhandler(403)
 def forbidden(_):
     return jsonify(error="Tidak punya akses"), 403
+
+
+@app.errorhandler(429)
+def rate_limited(e):
+    """Respons saat limit terlampaui (Flask-Limiter)."""
+    return jsonify(error="Terlalu banyak permintaan, coba lagi nanti"), 429
 
 
 @app.errorhandler(Exception)
@@ -405,6 +413,7 @@ def api_logs_get(id):
 # Web UI (static)
 # ---------------------------------------------------------------
 @app.get("/")
+@limiter.exempt
 def index():
     return app.send_static_file("index.html")
 
@@ -413,6 +422,7 @@ def index():
 # Autentikasi
 # ---------------------------------------------------------------
 @app.post("/auth/login")
+@limiter.limit(lambda: app.config["RATELIMIT_LOGIN"])
 def auth_login():
     """Tukar email + password dengan access token."""
     body = request.get_json(silent=True) or {}
